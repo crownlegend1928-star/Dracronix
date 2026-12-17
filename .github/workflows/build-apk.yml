@@ -1,5 +1,5 @@
 
-name: Extract DRACRONIX Project
+name: Build DRACRONIX TCG APK
 
 on:
   workflow_dispatch:
@@ -8,36 +8,44 @@ permissions:
   contents: read
 
 jobs:
-  extract:
+  build:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and Extract ZIP
+      - name: Extract project
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
+          mkdir extracted
+          unzip -q DRACRONIX_TCG_APK_GITHUB_FIXED.zip -d extracted
 
-          echo "Mencari file ZIP..."
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-          ZIP=$(find . -type f -iname "DRACRONIX_TCG_APK_GITHUB_FIXED.zip" | head -n 1)
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-          if [ -z "$ZIP" ]; then
-            echo "ZIP tidak ditemukan!"
-            echo "Daftar semua ZIP:"
-            find . -type f -iname "*.zip"
-            exit 1
-          fi
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-          echo "ZIP ditemukan: $ZIP"
+      - name: Build APK
+        working-directory: extracted/dracronix-tcg-apk
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
 
-          mkdir -p extracted
-          unzip -q "$ZIP" -d extracted
-
-          echo "=== HASIL EKSTRAK ==="
-          find extracted -maxdepth 5 -type f | head -100
-
-          echo "=== LOKASI INDEX HTML ==="
-          find extracted -name index.html
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DRACRONIX-TCG-APK
+          path: extracted/dracronix-tcg-apk/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
