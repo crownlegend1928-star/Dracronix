@@ -1,67 +1,37 @@
 
-name: Build DRACRONIX TCG APK
+name: Extract DRACRONIX Project
 
 on:
-  push:
-    branches:
-      - main
-      - master
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build-apk:
-    name: Compile Android Debug APK
+  extract:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify project files
+      - name: Extract ZIP
         run: |
-          test -f app/src/main/assets/www/index.html
-          test -f app/src/main/AndroidManifest.xml
-          test -f settings.gradle
-          test -f app/build.gradle
-          test -f app/src/main/java/com/dracronix/tcg/MainActivity.java
-          echo "Project files ditemukan!"
+          sudo apt-get update
+          sudo apt-get install -y unzip
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+          ZIP=$(find . -maxdepth 2 -iname "DRACRONIX_TCG_APK_GITHUB.zip" | head -n 1)
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+          if [ -z "$ZIP" ]; then
+            echo "ZIP tidak ditemukan!"
+            exit 1
+          fi
 
-      - name: Install SDK packages
+          mkdir extracted
+          unzip -q "$ZIP" -d extracted
+
+      - name: Find Android project
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-          echo "sdk.dir=$ANDROID_HOME" > local.properties
-
-      - name: Setup Gradle 8.7
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-
-      - name: Build APK
-        run: gradle assembleDebug --no-daemon --stacktrace
-
-      - name: Prepare APK
-        run: |
-          mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/DRACRONIX-TCG.apk
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: DRACRONIX-TCG-APK
-          path: dist/DRACRONIX-TCG.apk
-          if-no-files-found: error
-          retention-days: 30
+          find extracted -name settings.gradle -o -name settings.gradle.kts
+          find extracted -name index.html
+          find extracted -name MainActivity.java
