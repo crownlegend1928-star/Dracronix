@@ -20,11 +20,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y unzip
 
-      - name: Extract DRACRONIX Project
+      - name: Extract Project ZIP
         run: |
           mkdir -p extracted
           unzip -q DRACRONIX_TCG_APK_GITHUB_FIXED.zip -d extracted
+
+          echo "Checking project..."
           test -f extracted/dracronix-tcg-apk/app/src/main/assets/www/index.html
+          echo "Project ditemukan!"
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -32,22 +35,33 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Set Android SDK Environment
+      - name: Locate Android SDK
         run: |
-          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> $GITHUB_ENV
-          echo "/usr/local/lib/android/sdk/cmdline-tools/16.0/bin" >> $GITHUB_PATH
-          echo "/usr/local/lib/android/sdk/platform-tools" >> $GITHUB_PATH
+          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> $GITHUB_ENV
+
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+
+          SDKMANAGER=$(find -L "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager tidak ditemukan!"
+            exit 1
+          fi
+
+          echo "SDKMANAGER=$SDKMANAGER" >> $GITHUB_ENV
+          echo "SDK ditemukan: $SDKMANAGER"
 
       - name: Accept Android SDK Licenses
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses > /dev/null
+          echo "Lisensi SDK selesai diproses."
 
       - name: Install Android SDK Packages
         run: |
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -61,7 +75,14 @@ jobs:
 
       - name: Verify APK
         run: |
-          find extracted/dracronix-tcg-apk/app/build/outputs/apk -name "*.apk"
+          APK=$(find extracted/dracronix-tcg-apk/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+
+          if [ -z "$APK" ]; then
+            echo "APK tidak ditemukan!"
+            exit 1
+          fi
+
+          echo "APK berhasil dibuat: $APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
