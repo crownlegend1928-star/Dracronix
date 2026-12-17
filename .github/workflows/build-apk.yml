@@ -1,16 +1,43 @@
-      - name: Extract ZIP
+
+name: Extract DRACRONIX Project
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find and Extract ZIP
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
+
+          echo "Mencari file ZIP..."
 
           ZIP=$(find . -type f -iname "DRACRONIX_TCG_APK_GITHUB_FIXED.zip" | head -n 1)
 
           if [ -z "$ZIP" ]; then
             echo "ZIP tidak ditemukan!"
+            echo "Daftar semua ZIP:"
             find . -type f -iname "*.zip"
             exit 1
           fi
 
           echo "ZIP ditemukan: $ZIP"
-          mkdir extracted
+
+          mkdir -p extracted
           unzip -q "$ZIP" -d extracted
+
+          echo "=== HASIL EKSTRAK ==="
+          find extracted -maxdepth 5 -type f | head -100
+
+          echo "=== LOKASI INDEX HTML ==="
+          find extracted -name index.html
